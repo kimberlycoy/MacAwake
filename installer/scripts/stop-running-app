@@ -1,0 +1,22 @@
+#!/bin/bash
+# Stops every running copy of MacAwake and waits until they've actually
+# quit. Asks politely first, then force-quits anything left after a few
+# seconds. Used by both preinstall and postinstall.
+
+PATTERN="MacAwake.app/Contents/MacOS/MacAwake"
+
+if ! pgrep -f "$PATTERN" > /dev/null; then
+    exit 0
+fi
+
+pkill -TERM -f "$PATTERN"
+for _ in $(seq 1 50); do
+    if ! pgrep -f "$PATTERN" > /dev/null; then
+        exit 0
+    fi
+    sleep 0.1
+done
+
+pkill -KILL -f "$PATTERN"
+sleep 0.5
+exit 0

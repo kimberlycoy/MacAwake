@@ -1,0 +1,66 @@
+# MacAwake
+
+A macOS menu bar app and iPhone web app for a laptop that stays awake with the lid closed.
+
+## What it does
+
+- Shows CPU temperature, battery temperature and battery charge in the menu bar and on the iPhone.
+- Wake mode: keeps the Mac awake with the lid closed, including on battery (it runs pmset disablesleep).
+- Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone.
+- Alerts to the iPhone (web push) when CPU or battery temperature goes above a limit you set, or battery charge drops to a low or critical level.
+- Optional safety: on a critical alert, turn wake mode off, and sleep the Mac if the lid is closed.
+- Alerts that can't be sent because the Mac has no internet are retried for an hour.
+
+## How it works
+
+- The Mac app runs a small web server on 127.0.0.1:8788 and publishes it with tailscale serve at https://<mac name>.<tailnet>.ts.net:10000. This is tailnet only, not Funnel.
+- The server accepts only requests that Tailscale marks as coming from your own Tailscale login.
+- The iPhone web app is added to the Home Screen. iOS allows web push only for Home Screen apps.
+- The Mac sends web push directly to Apple's push service (VAPID and aes128gcm). No cloud service is involved. The VAPID key and subscriptions are stored in ~/Library/Application Support/MacAwake.
+- Temperatures come from the HID temperature sensors on Apple Silicon, which is an undocumented API. If a future macOS removes it, temperatures show n/a and everything else keeps working.
+
+## Limits
+
+- Alerts need the Mac to have internet. With no Wi-Fi and no hotspot, the Mac can't reach Apple's push service, and an iPhone web app can't use Bluetooth. The Mac still turns wake mode off on its own at a critical alert.
+- The iPhone can't wake a sleeping Mac.
+- Controlling the Mac from the iPhone needs Tailscale connected on the iPhone.
+
+## Requirements
+
+- macOS 13 or later on a Mac laptop, with Tailscale installed and signed in. HTTPS certificates must be enabled for the tailnet.
+- iOS 16.4 or later on the iPhone, with Tailscale.
+
+## Build and install
+
+```bash
+./build.sh            # build into build/
+./build.sh package    # build and create build/MacAwake-<version>.pkg
+```
+
+Signing uses the "Kimberly Coy Code Signing" certificate if it exists in the login keychain, and macOS may ask once to allow access to it. Use SIGN_IDENTITY=none for an ad hoc build.
+
+Install from the pkg. The installer adds /etc/sudoers.d/macawake, which lets your user run exactly these two commands without a password:
+
+- /usr/bin/pmset -a disablesleep 0
+- /usr/bin/pmset -a disablesleep 1
+
+Without that rule, wake mode shows as unavailable.
+
+## Set up the iPhone
+
+1. Open the link from the menu bar item (Copy iPhone Link) in Safari on the iPhone, with Tailscale on.
+2. Share, then Add to Home Screen.
+3. Open MacAwake from the Home Screen, tap Turn on notifications, and allow them.
+4. Tap Send a test alert.
+
+The first request to the link can take up to a minute while Tailscale gets the HTTPS certificate.
+
+## Uninstall
+
+1. Quit MacAwake and move it from Applications to the Trash.
+2. Run sudo rm /etc/sudoers.d/macawake.
+3. Run tailscale serve --https=10000 off.
+
+## License
+
+Copyright (C) 2026 Kimberly Coy. GNU General Public License version 3 or later. See LICENSE.

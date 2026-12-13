@@ -1,0 +1,4 @@
+#!/bin/bash
+# Quit a running copy so it can be replaced.
+"$(dirname "$0")/stop-running-app"
+exit 0

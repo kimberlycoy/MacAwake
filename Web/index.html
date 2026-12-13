@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MacAwake">
+<meta name="theme-color" content="#f6e9e4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>MacAwake</title>
+<style>
+  :root {
+    --blush: #f6e9e4;
+    --card: #fffaf7;
+    --sage: #dfe7dc;
+    --sage-dark: #5d7357;
+    --red: #9c3d33;
+    --text: #3a2a26;
+    --muted: #7d6a64;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    background: var(--blush);
+    color: var(--text);
+    font-family: "New York", Georgia, "Times New Roman", serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .sub.bad { color: var(--red); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .card { background: var(--card); border-radius: 18px; padding: 14px 16px; }
+  .card.sage { background: var(--sage); }
+  .wide { grid-column: 1 / -1; }
+  .label { font-size: 13px; color: var(--muted); }
+  .value { font-size: 34px; line-height: 1.1; margin-top: 4px; }
+  .value small { font-size: 16px; color: var(--muted); }
+  .hot .value { color: var(--red); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  button {
+    font: inherit; font-size: 17px; border: 0; border-radius: 14px; padding: 13px 16px;
+    background: var(--red); color: #fff; width: 100%;
+  }
+  button.quiet { background: var(--sage); color: var(--text); }
+  button:disabled { opacity: .5; }
+  .switch { position: relative; width: 54px; height: 32px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; }
+  .switch span { position: absolute; inset: 0; background: #cdb9b2; border-radius: 16px; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 26px; height: 26px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--sage-dark); }
+  .switch input:checked + span::after { transform: translateX(22px); }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #ecdcd5; }
+  .field:first-of-type { border-top: 0; }
+  select { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 1px solid #d8c4bd; background: #fff; color: var(--text); }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .stack > * + * { margin-top: 10px; }
+  #msg { min-height: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="host">MacAwake</h1>
+  <div class="sub" id="updated">Connecting…</div>
+
+  <div class="grid">
+    <div class="card sage" id="cpuCard"><div class="label">CPU</div><div class="value" id="cpu">–</div></div>
+    <div class="card sage" id="batTempCard"><div class="label">Battery temp</div><div class="value" id="batTemp">–</div></div>
+    <div class="card wide">
+      <div class="label">Charge</div>
+      <div class="value" id="charge">–</div>
+      <div class="note" id="chargeNote"></div>
+    </div>
+  </div>
+
+  <div class="card stack" style="margin-bottom:12px">
+    <div class="row">
+      <div>
+        <div>Wake mode</div>
+        <div class="note" id="wakeNote">Stay awake with the lid closed</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="wake"><span></span></label>
+    </div>
+    <button class="quiet" id="sleep">Sleep Mac now</button>
+    <div class="note">Sleeping turns wake mode off. This app can't wake the Mac again; open the lid or press a key.</div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="label" style="margin-bottom:6px">Alerts</div>
+    <div class="field"><span>CPU above</span><select id="cpuAlertF"></select></div>
+    <div class="field"><span>Battery temp above</span><select id="batteryTempAlertF"></select></div>
+    <div class="field"><span>Low battery</span><select id="lowBattery"></select></div>
+    <div class="field"><span>Critical battery</span><select id="criticalBattery"></select></div>
+    <div class="field"><span>Turn off wake mode on critical</span>
+      <label class="switch"><input type="checkbox" id="autoWakeOff"><span></span></label></div>
+  </div>
+
+  <div class="card stack">
+    <div class="label">Notifications on this iPhone</div>
+    <button id="notify">Turn on notifications</button>
+    <button class="quiet" id="test" hidden>Send a test alert</button>
+    <div class="note" id="notifyNote"></div>
+  </div>
+
+  <div class="sub" id="msg" style="margin-top:12px"></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

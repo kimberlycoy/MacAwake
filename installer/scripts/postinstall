@@ -1,0 +1,25 @@
+#!/bin/bash
+"$(dirname "$0")/stop-running-app"
+
+CONSOLE_USER="$(stat -f%Su /dev/console)"
+if [ -z "$CONSOLE_USER" ] || [ "$CONSOLE_USER" = "root" ]; then
+    exit 0
+fi
+
+# Let the signed-in user turn wake mode on and off without a password.
+# The rule allows exactly these two commands and nothing else.
+RULE=/etc/sudoers.d/macawake
+TMP="$(mktemp)"
+cat > "$TMP" <<RULES
+$CONSOLE_USER ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+RULES
+if visudo -cf "$TMP" > /dev/null; then
+    install -m 440 -o root -g wheel "$TMP" "$RULE"
+else
+    echo "MacAwake: sudoers rule failed validation; wake mode won't work" >&2
+fi
+rm -f "$TMP"
+
+CONSOLE_UID="$(id -u "$CONSOLE_USER")"
+launchctl asuser "$CONSOLE_UID" sudo -u "$CONSOLE_USER" open "/Applications/MacAwake.app" || true
+exit 0
