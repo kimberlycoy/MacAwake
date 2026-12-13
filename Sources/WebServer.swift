@@ -41,6 +41,7 @@ final class HTTPServer {
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "MacAwake.http")
     private static let maxRequestBytes = 64 * 1024
+    private static var maxBody: Int { maxRequestBytes }
 
     func start(port: UInt16) throws {
         let parameters = NWParameters.tcp
@@ -72,7 +73,7 @@ final class HTTPServer {
                 return
             }
             if let request = Self.parse(buffer) {
-                let response = self.handler?(request) ?? .error(500, "no handler")
+                let response = request.method == "INVALID" ? .error(400, "bad request") : (self.handler?(request) ?? .error(500, "no handler"))
                 self.send(response, on: connection)
             } else if isComplete {
                 connection.cancel()
@@ -102,7 +103,9 @@ final class HTTPServer {
                 headers[name] = value
             }
         }
-        let length = Int(headers["content-length"] ?? "0") ?? 0
+        guard let length = Int(headers["content-length"] ?? "0"), length >= 0, length <= Self.maxRequestBytes else {
+            return HTTPRequest(method: "INVALID", path: "", headers: [:], body: Data())
+        }
         let body = data[headerEnd.upperBound...]
         guard body.count >= length else {
             return nil

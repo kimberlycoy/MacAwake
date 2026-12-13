@@ -59,6 +59,16 @@ final class WebPush {
         Self.base64url(privateKey.publicKey.x963Representation)
     }
 
+    /// Only real push services are allowed, so a caller can't make the Mac
+    /// send requests to arbitrary addresses.
+    static func isAllowedEndpoint(_ endpoint: String) -> Bool {
+        guard let url = URL(string: endpoint), url.scheme == "https", let host = url.host?.lowercased() else {
+            return false
+        }
+        return ["push.apple.com", "fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com"]
+            .contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
     func add(_ subscription: PushSubscription) {
         subscriptions.removeAll { $0.endpoint == subscription.endpoint }
         subscriptions.append(subscription)
@@ -102,7 +112,8 @@ final class WebPush {
     }
 
     private func deliver(_ payload: Data, to subscription: PushSubscription) async -> Outcome {
-        guard let url = URL(string: subscription.endpoint),
+        guard Self.isAllowedEndpoint(subscription.endpoint),
+              let url = URL(string: subscription.endpoint),
               let scheme = url.scheme, let host = url.host,
               let body = try? encrypt(payload, for: subscription),
               let jwt = try? vapidToken(audience: "\(scheme)://\(host)")

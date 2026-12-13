@@ -123,7 +123,12 @@ final class AppModel: ObservableObject {
     // MARK: Routes
 
     private func route(_ request: HTTPRequest) -> HTTPResponse {
-        guard let owner, request.headers["tailscale-user-login"]?.lowercased() == owner.login else {
+        // The Host check stops DNS-rebinding attacks from a web page; the
+        // login header comes from tailscale serve.
+        let expectedHost = owner.map { "\($0.dnsName):\(Tailscale.httpsPort)" }
+        guard let owner, request.headers["tailscale-user-login"]?.lowercased() == owner.login,
+              request.headers["host"]?.lowercased() == expectedHost?.lowercased()
+        else {
             return .error(401, "Open this from a device signed in to your Tailscale account")
         }
         switch (request.method, request.path) {
@@ -154,7 +159,8 @@ final class AppModel: ObservableObject {
         case ("GET", "/api/vapid"):
             return .json(["key": push.applicationServerKey])
         case ("POST", "/api/subscribe"):
-            guard let subscription = try? JSONDecoder().decode(PushSubscription.self, from: request.body) else {
+            guard let subscription = try? JSONDecoder().decode(PushSubscription.self, from: request.body),
+                  WebPush.isAllowedEndpoint(subscription.endpoint) else {
                 return .error(400, "bad subscription")
             }
             push.add(subscription)
