@@ -38,6 +38,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var phoneURL: String?
     @Published private(set) var deviceCount = 0
     @Published private(set) var problem: String?
+    @Published private(set) var apps: [AppState] = []
     @Published var settings: AlertSettings {
         didSet {
             if let data = try? JSONEncoder().encode(settings) {
@@ -48,6 +49,7 @@ final class AppModel: ObservableObject {
 
     private let push = WebPush()
     private let server = HTTPServer()
+    private let launcher = AppLauncher()
     private var owner: Tailscale.Identity?
     private var timer: Timer?
     private var lastAlert: [String: Date] = [:]
@@ -148,6 +150,18 @@ final class AppModel: ObservableObject {
                 self?.sleepNow()
             }
             return .json(["sleeping": true])
+        case ("POST", "/api/app/start"), ("POST", "/api/app/quit"):
+            guard let name = jsonBody(request)?["name"] as? String else {
+                return .error(400, "expected {\"name\": \"...\"}")
+            }
+            let found = request.path.hasSuffix("start") ? launcher.start(name) : launcher.quit(name)
+            guard found else {
+                return .error(404, "That app isn't in apps.json")
+            }
+            return .json(statusJSON())
+        case ("POST", "/api/app/start-all"):
+            launcher.startAll()
+            return .json(statusJSON())
         case ("POST", "/api/settings"):
             guard let data = try? JSONSerialization.data(withJSONObject: jsonBody(request) ?? [:]),
                   let updated = try? JSONDecoder().decode(AlertSettings.self, from: data)
@@ -199,6 +213,7 @@ final class AppModel: ObservableObject {
             "devices": push.subscriptions.count,
             "host": ProcessInfo.processInfo.hostName,
         ]
+        out["apps"] = apps.map { ["name": $0.name, "running": $0.running] as [String: Any] }
         out["cpuC"] = r.cpuC
         out["batteryTempC"] = r.batteryTempC
         out["ssdC"] = r.ssdC
@@ -230,6 +245,27 @@ final class AppModel: ObservableObject {
     func refresh() {
         reading = Sensors.read()
         wakeMode = PowerControl.isWakeModeOn()
+        apps = launcher.states()
+    }
+
+    func startApp(_ name: String) {
+        launcher.start(name)
+        refresh()
+    }
+
+    func quitApp(_ name: String) {
+        launcher.quit(name)
+        refresh()
+    }
+
+    func startAllApps() {
+        launcher.startAll()
+        refresh()
+    }
+
+    func openAppsFile() {
+        _ = launcher.load()   // creates the file if it doesn't exist yet
+        NSWorkspace.shared.open(AppLauncher.fileURL)
     }
 
     @discardableResult
@@ -411,6 +447,21 @@ struct MenuContent: View {
             }
         }
         Text("Phones receiving alerts: \(model.deviceCount)")
+
+        Menu("Apps") {
+            ForEach(model.apps, id: \.name) { app in
+                if app.running {
+                    Button("Quit \(app.name)") { model.quitApp(app.name) }
+                } else {
+                    Button("Start \(app.name)") { model.startApp(app.name) }
+                }
+            }
+            if !model.apps.isEmpty {
+                Button("Start All") { model.startAllApps() }
+                Divider()
+            }
+            Button("Edit apps.json…") { model.openAppsFile() }
+        }
 
         Menu("Alerts") {
             Picker("CPU above", selection: $model.settings.cpuAlertF) {

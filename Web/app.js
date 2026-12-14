@@ -60,6 +60,8 @@ function render(s) {
     ? "Stay awake with the lid closed"
     : "Needs the MacAwake installer's setup on the Mac";
 
+  renderApps(s.apps || []);
+
   settings = s.settings;
   for (const [key, options] of Object.entries(CHOICES)) {
     const select = $(key);
@@ -76,6 +78,28 @@ function render(s) {
 
   $("updated").className = "sub";
   $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+}
+
+function renderApps(apps) {
+  $("appsCard").hidden = apps.length === 0;
+  const list = $("apps");
+  list.replaceChildren();
+  for (const app of apps) {
+    const row = document.createElement("div");
+    row.className = "app" + (app.running ? " on" : "");
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = app.name;
+    const button = document.createElement("button");
+    button.className = app.running ? "quiet" : "";
+    button.textContent = app.running ? "Quit" : "Start";
+    button.addEventListener("click", () =>
+      guarded(() => post(app.running ? "api/app/quit" : "api/app/start", { name: app.name })));
+    row.append(dot, name, button);
+    list.appendChild(row);
+  }
 }
 
 async function refresh() {
@@ -104,6 +128,8 @@ async function guarded(action) {
 }
 
 $("wake").addEventListener("change", (event) => guarded(() => post("api/wake", { on: event.target.checked })));
+
+$("startAll").addEventListener("click", () => guarded(() => post("api/app/start-all")));
 
 $("sleep").addEventListener("click", async () => {
   if (!confirm("Put the Mac to sleep? You can't wake it from here.")) {

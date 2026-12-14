@@ -58,6 +58,12 @@
   select { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 1px solid #d8c4bd; background: #fff; color: var(--text); }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .stack > * + * { margin-top: 10px; }
+  .app { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ecdcd5; }
+  .app:first-child { border-top: 0; }
+  .app .name { flex: 1; }
+  .app .dot { width: 10px; height: 10px; border-radius: 50%; background: #cdb9b2; flex: none; }
+  .app.on .dot { background: var(--sage-dark); }
+  .app button { width: auto; padding: 8px 14px; font-size: 15px; }
   #msg { min-height: 18px; }
 </style>
 </head>
@@ -86,6 +92,12 @@
     </div>
     <button class="quiet" id="sleep">Sleep Mac now</button>
     <div class="note">Sleeping turns wake mode off. This app can't wake the Mac again; open the lid or press a key.</div>
+  </div>
+
+  <div class="card stack" id="appsCard" style="margin-bottom:12px" hidden>
+    <div class="label">Apps</div>
+    <div id="apps"></div>
+    <button class="quiet" id="startAll">Start all</button>
   </div>
 
   <div class="card" style="margin-bottom:12px">

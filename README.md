@@ -7,6 +7,7 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - Shows CPU temperature, battery temperature and battery charge in the menu bar and on the iPhone.
 - Wake mode: keeps the Mac awake with the lid closed, including on battery (it runs pmset disablesleep).
 - Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone.
+- Start and quit apps from the iPhone, from a list you keep on the Mac (see Apps list below).
 - Alerts to the iPhone (web push) when CPU or battery temperature goes above a limit you set, or battery charge drops to a low or critical level.
 - Optional safety: on a critical alert, turn wake mode off, and sleep the Mac if the lid is closed.
 - Alerts that can't be sent because the Mac has no internet are retried for an hour.
@@ -18,6 +19,26 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - The iPhone web app is added to the Home Screen. iOS allows web push only for Home Screen apps.
 - The Mac sends web push directly to Apple's push service (VAPID and aes128gcm). No cloud service is involved. The VAPID key and subscriptions are stored in ~/Library/Application Support/MacAwake.
 - Temperatures come from the HID temperature sensors on Apple Silicon, which is an undocumented API. If a future macOS removes it, temperatures show n/a and everything else keeps working.
+
+## Apps list
+
+The iPhone can start and quit only the apps listed in ~/Library/Application Support/MacAwake/apps.json. It sends the app's name, never a path or command. Edit the file from the menu bar item (Apps, Edit apps.json). Changes apply without restarting.
+
+```json
+{
+  "apps": [
+    {
+      "name": "Notes",
+      "launch": "/System/Applications/Notes.app",
+      "match": { "prefix": "/System/Applications/Notes.app/Contents/MacOS/Notes" }
+    }
+  ]
+}
+```
+
+- launch is opened with /usr/bin/open. A leading ~ is expanded.
+- match decides whether the app is running: a process whose command line starts with prefix, contains contains (optional), and doesn't contain notContains (optional). Use contains and notContains to tell apart two copies of one app that run with different --user-data-dir values.
+- Apps start in your logged-in session, so the Mac must be awake. Quitting asks the app to quit normally.
 
 ## Limits
 
@@ -32,7 +53,7 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 
 ## Install from the installer
 
-1. Download MacAwake-1.0.0.pkg from the latest release page.
+1. Download MacAwake-<version>.pkg from the latest release page.
 2. Double-click it. The installer isn't signed with a paid Apple Developer ID, so macOS blocks it the first time. Click Done, open System Settings, Privacy & Security, scroll down, and click Open Anyway next to the MacAwake message. Enter your password when asked.
 3. Follow the installer. It asks for an administrator password to add the sudoers rule described below, then starts the app.
 
