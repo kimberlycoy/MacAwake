@@ -70,7 +70,8 @@ if [ "${1:-}" = "package" ]; then
     # Don't let Installer "relocate" the app to wherever another copy with
     # the same bundle ID lives (e.g. this build folder); always use /Applications.
     pkgbuild --analyze --root "$PKG_WORK/root" "$PKG_WORK/components.plist" > /dev/null
-    /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$PKG_WORK/components.plist"
+    /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$PKG_WORK/components.plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$PKG_WORK/components.plist"
 
     pkgbuild \
         --root "$PKG_WORK/root" \
