@@ -30,7 +30,13 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - macOS 13 or later on a Mac laptop, with Tailscale installed and signed in. HTTPS certificates must be enabled for the tailnet.
 - iOS 16.4 or later on the iPhone, with Tailscale.
 
-## Build and install
+## Install from the installer
+
+1. Download MacAwake-1.0.0.pkg from the latest release page.
+2. Double-click it. The installer isn't signed with a paid Apple Developer ID, so macOS blocks it the first time. Click Done, open System Settings, Privacy & Security, scroll down, and click Open Anyway next to the MacAwake message. Enter your password when asked.
+3. Follow the installer. It asks for an administrator password to add the sudoers rule described below, then starts the app.
+
+## Build from source
 
 ```bash
 ./build.sh            # build into build/
