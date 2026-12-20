@@ -93,10 +93,11 @@ function renderApps(apps) {
     name.className = "name";
     name.textContent = app.name;
     const button = document.createElement("button");
-    button.className = app.running ? "quiet" : "";
-    button.textContent = app.running ? "Quit" : "Start";
+    const quit = app.running && !app.startOnly;
+    button.className = quit ? "quiet" : "";
+    button.textContent = quit ? "Quit" : app.startOnly ? "Open" : "Start";
     button.addEventListener("click", () =>
-      guarded(() => post(app.running ? "api/app/quit" : "api/app/start", { name: app.name })));
+      guarded(() => post(quit ? "api/app/quit" : "api/app/start", { name: app.name })));
     row.append(dot, name, button);
     list.appendChild(row);
   }

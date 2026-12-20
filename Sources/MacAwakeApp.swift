@@ -213,7 +213,7 @@ final class AppModel: ObservableObject {
             "devices": push.subscriptions.count,
             "host": ProcessInfo.processInfo.hostName,
         ]
-        out["apps"] = apps.map { ["name": $0.name, "running": $0.running] as [String: Any] }
+        out["apps"] = apps.map { ["name": $0.name, "running": $0.running, "startOnly": $0.startOnly] as [String: Any] }
         out["cpuC"] = r.cpuC
         out["batteryTempC"] = r.batteryTempC
         out["ssdC"] = r.ssdC
@@ -450,7 +450,7 @@ struct MenuContent: View {
 
         Menu("Apps") {
             ForEach(model.apps, id: \.name) { app in
-                if app.running {
+                if app.running && !app.startOnly {
                     Button("Quit \(app.name)") { model.quitApp(app.name) }
                 } else {
                     Button("Start \(app.name)") { model.startApp(app.name) }

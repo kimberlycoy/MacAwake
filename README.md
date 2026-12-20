@@ -38,6 +38,7 @@ The iPhone can start and quit only the apps listed in ~/Library/Application Supp
 
 - launch is opened with /usr/bin/open. A leading ~ is expanded.
 - match decides whether the app is running: a process whose command line starts with prefix, contains contains (optional), and doesn't contain notContains (optional). Use contains and notContains to tell apart two copies of one app that run with different --user-data-dir values.
+- args (optional) opens the app with open -n and these arguments, and every Start opens a new window. Use it for Chrome profiles: "args": ["--profile-directory=Profile 1"]. Chrome runs all profiles in one process, so add "startOnly": true to hide Quit on those rows; the dot shows whether Chrome as a whole is running, and the button reads Open.
 - Apps start in your logged-in session, so the Mac must be awake. Quitting asks the app to quit normally.
 
 ## Limits

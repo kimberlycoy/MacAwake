@@ -19,7 +19,12 @@
 //    ]
 //  }
 //
-//  "launch" is opened with /usr/bin/open. "match" decides whether the app is
+//  "launch" is opened with /usr/bin/open. If "args" is given, the app is opened
+//  with "open -n <launch> --args <args>", and every Start opens a new window
+//  even when the app is already running. Chrome uses this to open a window in
+//  a given profile: "args": ["--profile-directory=Profile 1"]. Chrome runs all
+//  profiles in one process, so "startOnly": true hides Quit on those rows
+//  (Quit would close every profile). "match" decides whether the app is
 //  running: a process whose command line starts with "prefix", contains
 //  "contains" (if given), and doesn't contain "notContains" (if given). Use
 //  contains / notContains to tell apart two instances of one app that run
@@ -38,6 +43,8 @@ struct ManagedApp: Codable, Equatable {
     var name: String
     var launch: String
     var match: Match
+    var args: [String]?
+    var startOnly: Bool?
 }
 
 struct AppsFile: Codable {
@@ -47,6 +54,7 @@ struct AppsFile: Codable {
 struct AppState: Equatable {
     let name: String
     let running: Bool
+    let startOnly: Bool
 }
 
 final class AppLauncher {
@@ -82,7 +90,7 @@ final class AppLauncher {
             return []
         }
         let processes = Self.processList()
-        return apps.map { AppState(name: $0.name, running: Self.pid(for: $0, in: processes) != nil) }
+        return apps.map { AppState(name: $0.name, running: Self.pid(for: $0, in: processes) != nil, startOnly: $0.startOnly ?? false) }
     }
 
     func isRunning(_ name: String) -> Bool? {
@@ -98,8 +106,9 @@ final class AppLauncher {
         guard let app = load().first(where: { $0.name == name }) else {
             return false
         }
-        if Self.pid(for: app, in: Self.processList()) == nil {
-            PowerControl.run("/usr/bin/open", [Self.expand(app.launch)])
+        // An app with args opens a new window every time (a profile window).
+        if app.args != nil || Self.pid(for: app, in: Self.processList()) == nil {
+            open(app)
         }
         return true
     }
@@ -107,6 +116,14 @@ final class AppLauncher {
     func startAll() {
         let processes = Self.processList()
         for app in load() where Self.pid(for: app, in: processes) == nil {
+            open(app)
+        }
+    }
+
+    private func open(_ app: ManagedApp) {
+        if let args = app.args {
+            PowerControl.run("/usr/bin/open", ["-n", Self.expand(app.launch), "--args"] + args)
+        } else {
             PowerControl.run("/usr/bin/open", [Self.expand(app.launch)])
         }
     }
@@ -115,6 +132,9 @@ final class AppLauncher {
     func quit(_ name: String) -> Bool {
         guard let app = load().first(where: { $0.name == name }) else {
             return false
+        }
+        if app.startOnly == true {
+            return true
         }
         if let pid = Self.pid(for: app, in: Self.processList()) {
             if let running = NSRunningApplication(processIdentifier: pid) {
