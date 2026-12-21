@@ -38,10 +38,14 @@ enum Log {
     }
 
     /// One event per line: escapes control characters (a request can carry
-    /// newlines in its path or headers) and caps the length.
+    /// newlines in its path or headers) and caps the scanned input at 1,000
+    /// characters so a huge request can't make logging slow.
     static func sanitize(_ message: String) -> String {
+        let limit = 1000
+        let scalars = message.unicodeScalars
         var out = ""
-        for scalar in message.unicodeScalars {
+        out.reserveCapacity(limit)
+        for scalar in scalars.prefix(limit) {
             switch scalar.value {
             case 0x0A: out += "\\n"
             case 0x0D: out += "\\r"
@@ -49,11 +53,9 @@ enum Log {
             case 0..<0x20, 0x7F, 0x2028, 0x2029: out += String(format: "\\x%02X", scalar.value)
             default: out.unicodeScalars.append(scalar)
             }
-            if out.count > 1000 {
-                return out + "...(truncated)"
-            }
         }
-        return out
+        // Only the first `limit` scalars were scanned, so the cost is bounded.
+        return scalars.dropFirst(limit).isEmpty ? out : out + "...(truncated)"
     }
 
     /// Blocks until queued lines are written. Call before the app exits.
