@@ -79,7 +79,7 @@ final class AppLauncher {
         do {
             return try JSONDecoder().decode(AppsFile.self, from: data).apps
         } catch {
-            NSLog("MacAwake: couldn't read apps.json: \(error)")
+            Log.write("apps", "couldn't read apps.json: \(error)")
             return []
         }
     }
@@ -108,7 +108,10 @@ final class AppLauncher {
         }
         // An app with args opens a new window every time (a profile window).
         if app.args != nil || Self.pid(for: app, in: Self.processList()) == nil {
+            Log.write("apps", "start \(name)")
             open(app)
+        } else {
+            Log.write("apps", "start \(name): already running")
         }
         return true
     }
@@ -116,6 +119,7 @@ final class AppLauncher {
     func startAll() {
         let processes = Self.processList()
         for app in load() where Self.pid(for: app, in: processes) == nil {
+            Log.write("apps", "start \(app.name) (start all)")
             open(app)
         }
     }
@@ -137,6 +141,7 @@ final class AppLauncher {
             return true
         }
         if let pid = Self.pid(for: app, in: Self.processList()) {
+            Log.write("apps", "quit \(name) (pid \(pid))")
             if let running = NSRunningApplication(processIdentifier: pid) {
                 running.terminate()
             } else {

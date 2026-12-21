@@ -90,6 +90,7 @@ final class WebPush {
 
     func send(title: String, body: String, tag: String) async -> PushResult {
         guard !subscriptions.isEmpty else {
+            Log.write("push", "not sent, no devices subscribed: \(title)")
             return .noDevices
         }
         let payload = (try? JSONSerialization.data(withJSONObject: ["title": title, "body": body, "tag": tag])) ?? Data()
@@ -104,6 +105,7 @@ final class WebPush {
                 break
             }
         }
+        Log.write("push", "\(anyDelivered ? "delivered" : "failed"): \(title) - \(body)")
         return anyDelivered ? .delivered : .failed
     }
 
@@ -137,10 +139,11 @@ final class WebPush {
             case 404, 410:
                 return .gone
             default:
-                NSLog("MacAwake: push service answered \(status)")
+                Log.write("push", "push service answered \(status)")
                 return .failed
             }
         } catch {
+            Log.write("push", "request failed: \(error.localizedDescription)")
             return .failed
         }
     }

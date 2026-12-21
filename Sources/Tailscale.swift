@@ -58,7 +58,7 @@ enum Tailscale {
         }
         let result = PowerControl.run(cli, ["serve", "--bg", "--https=\(httpsPort)", "http://127.0.0.1:\(localPort)"])
         if result.status != 0 {
-            NSLog("MacAwake: tailscale serve failed: \(result.output)")
+            Log.write("tailscale", "serve failed: \(result.output)")
         }
         return result.status == 0
     }

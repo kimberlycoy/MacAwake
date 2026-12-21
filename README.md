@@ -5,11 +5,12 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 ## What it does
 
 - Shows CPU temperature, battery temperature and battery charge in the menu bar and on the iPhone.
-- Wake mode: keeps the Mac awake with the lid closed, including on battery (it runs pmset disablesleep).
-- Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone.
+- Wake mode: keeps the Mac awake with the lid closed, including on battery (it runs pmset disablesleep). It is on by default: the app turns it on at launch and turns it back on if something else turns it off. Turn it off from the menu or the iPhone and it stays off, across restarts, until you turn it on again.
+- Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone. Wake mode comes back on by itself when the Mac wakes.
+- Log: every event goes to ~/Library/Logs/MacAwake/macawake.log (menu: Open Log). See Log below.
 - Start and quit apps from the iPhone, from a list you keep on the Mac (see Apps list below).
 - Alerts to the iPhone (web push) when CPU or battery temperature goes above a limit you set, or battery charge drops to a low or critical level.
-- Optional safety: on a critical alert, turn wake mode off, and sleep the Mac if the lid is closed.
+- Optional safety: on a critical alert, turn wake mode off, and sleep the Mac if the lid is closed. Wake mode returns once temperatures are 5°F under their limits and the battery is charging or above critical.
 - Alerts that can't be sent because the Mac has no internet are retried for an hour.
 
 ## How it works
@@ -19,6 +20,20 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - The iPhone web app is added to the Home Screen. iOS allows web push only for Home Screen apps.
 - The Mac sends web push directly to Apple's push service (VAPID and aes128gcm). No cloud service is involved. The VAPID key and subscriptions are stored in ~/Library/Application Support/MacAwake.
 - Temperatures come from the HID temperature sensors on Apple Silicon, which is an undocumented API. If a future macOS removes it, temperatures show n/a and everything else keeps working.
+
+## Log
+
+~/Library/Logs/MacAwake/macawake.log has one line per event, with a category in brackets. At 2 MB it rolls to macawake.1.log, up to macawake.5.log.
+
+- app: start, quit, launch at login.
+- wake: every change to wake mode with its source (default, re-armed, menu, iPhone, safety, quit) and whether pmset applied it, plus changes made outside the app.
+- sleep and power: Sleep Now, system sleep and wake, display sleep and wake, lid open and close, plug in and unplug, charging.
+- sensors: CPU and battery temperature, charge, power source, lid and wake mode at launch, around sleep and wake, and every 5 minutes.
+- alert and push: alerts fired, and whether the push service delivered them.
+- http: every iPhone request except asset loads and repeated status polls, with the Tailscale login and status code.
+- apps, settings, tailscale: app starts and quits, alert setting changes, publish failures.
+
+If the Mac slept and you don't know why, compare this log with pmset -g log for the same time.
 
 ## Apps list
 

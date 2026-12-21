@@ -44,7 +44,7 @@ enum PowerControl {
     static func setWakeMode(_ on: Bool) -> Bool {
         let result = run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", "disablesleep", on ? "1" : "0"])
         if result.status != 0 {
-            NSLog("MacAwake: couldn't set wake mode: \(result.output)")
+            Log.write("power", "couldn't set wake mode (exit \(result.status)): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         return isWakeModeOn() == on
     }
