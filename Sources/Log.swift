@@ -30,11 +30,30 @@ enum Log {
     /// `category` groups lines for grep: app, wake, power, sleep, sensors,
     /// alert, push, http, apps, settings, tailscale.
     static func write(_ category: String, _ message: String) {
-        let line = "\(formatter.string(from: Date())) [\(category)] \(message)\n"
+        let line = "\(formatter.string(from: Date())) [\(category)] \(sanitize(message))\n"
         NSLog("MacAwake [\(category)] \(message)")
         queue.async {
             append(line)
         }
+    }
+
+    /// One event per line: escapes control characters (a request can carry
+    /// newlines in its path or headers) and caps the length.
+    static func sanitize(_ message: String) -> String {
+        var out = ""
+        for scalar in message.unicodeScalars {
+            switch scalar.value {
+            case 0x0A: out += "\\n"
+            case 0x0D: out += "\\r"
+            case 0x09: out += "\\t"
+            case 0..<0x20, 0x7F, 0x2028, 0x2029: out += String(format: "\\x%02X", scalar.value)
+            default: out.unicodeScalars.append(scalar)
+            }
+            if out.count > 1000 {
+                return out + "...(truncated)"
+            }
+        }
+        return out
     }
 
     /// Blocks until queued lines are written. Call before the app exits.

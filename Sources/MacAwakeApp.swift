@@ -219,7 +219,7 @@ final class AppModel: ObservableObject {
                 lastStatusLog = Date()
             }
             let who = request.headers["tailscale-user-login"] ?? "no login"
-            Log.write("http", "\(request.method) \(request.path) -> \(response.status) (\(who), host \(request.headers["host"] ?? "none"))")
+            Log.write("http", "\(request.method) \(request.path) -> \(response.status) (claimed login: \(who), host \(request.headers["host"] ?? "none"))")
         }
         return response
     }
