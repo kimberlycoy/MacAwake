@@ -12,9 +12,9 @@
 import Foundation
 
 struct AlertSettings: Codable, Equatable {
-    var batteryTempAlertF: Double = 113
+    var batteryTempAlertF: Double = 122
     var lowBattery: Int = 20
-    var criticalBattery: Int = 10
+    var criticalBattery: Int = 5
     var autoWakeOff: Bool = true
 }
 
@@ -37,14 +37,12 @@ struct AlertDecision: Equatable {
 /// part that heat damages, and it has no way to cool itself while work goes on.
 struct AlertPolicy {
 
-    /// 50°C. Lithium-ion cells are typically rated to 55-60°C (131-140°F) while
-    /// discharging, so this leaves a margin.
-    static let batterySleepF: Double = 122
-    /// 55°C, the low end of that rating. Past this the Mac sleeps even with the
-    /// lid open, because it otherwise never idles to sleep during a long job.
-    static let batteryEmergencyF: Double = 131
-    /// 45°C, the usual upper limit for charging a lithium-ion cell.
-    static let batteryResumeF: Double = 113
+    /// 55°C, the low end of the 55-60°C (131-140°F) that lithium-ion cells are
+    /// typically rated to while discharging. The Mac sleeps even with the lid
+    /// open, because it otherwise never idles to sleep during a long job.
+    static let batterySleepF: Double = 131
+    /// Far enough under the sleep limit for a useful stretch of work.
+    static let batteryResumeF: Double = 122
     /// Long enough to ignore a bad sensor reading; a battery warms slowly.
     static let sustainedSeconds: TimeInterval = 2 * 60
     /// How often to repeat the warning while the battery stays hot. Reaching
@@ -56,7 +54,6 @@ struct AlertPolicy {
     static let batteryMarginPercent = 3
 
     private var overSleepLimit = SustainedCondition()
-    private var overEmergencyLimit = SustainedCondition()
     private var lastReadingAt: Date?
     private var lastHeatAlert: Date?
     private var activeChargeAlerts: Set<String> = []
@@ -78,15 +75,11 @@ struct AlertPolicy {
         let isContinuous = lastReadingAt.map { now.timeIntervalSince($0) <= Self.maxReadingGap } ?? false
         lastReadingAt = now
         let degrees = batteryF ?? 0
-        let isOverSleepLimit = overSleepLimit.hasHeld(degrees >= Self.batterySleepF, isContinuous: isContinuous, now: now)
-        decision.isTooHotToRun = overEmergencyLimit.hasHeld(degrees >= Self.batteryEmergencyF, isContinuous: isContinuous, now: now)
+        decision.isTooHotToRun = overSleepLimit.hasHeld(degrees >= Self.batterySleepF, isContinuous: isContinuous, now: now)
         if decision.isTooHotToRun {
             // Measure again from here, so a failed sleep retries every 2
             // minutes instead of on every reading.
-            overEmergencyLimit = SustainedCondition()
-        }
-
-        if isOverSleepLimit {
+            overSleepLimit = SustainedCondition()
             decision.criticalReason = "Battery is too hot, at \(Int(degrees))°F."
         } else if !reading.onAC && reading.batteryPercent <= settings.criticalBattery {
             decision.criticalReason = "Battery charge is critical, at \(reading.batteryPercent)%."

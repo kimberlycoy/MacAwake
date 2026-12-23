@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const toF = (c) => Math.round(c * 9 / 5 + 32);
 
 const CHOICES = {
-  batteryTempAlertF: [100, 104, 108, 113, 118, 122].map((v) => [v, v + "°F"]),
+  batteryTempAlertF: [104, 108, 113, 118, 122, 126].map((v) => [v, v + "°F"]),
   lowBattery: [50, 40, 30, 25, 20, 15].map((v) => [v, v + "%"]),
   criticalBattery: [15, 10, 8, 5].map((v) => [v, v + "%"]),
 };

@@ -46,6 +46,7 @@ final class AppModel: ObservableObject {
     private var owner: Tailscale.Identity?
     private var timer: Timer?
     private var alertPolicy = AlertPolicy()
+    private let history = History()
     private var pending: [PendingAlert] = []
     private var canChangeWake = true
 
@@ -61,7 +62,7 @@ final class AppModel: ObservableObject {
     private var ticks = 0
     private var lastStatusLog = Date.distantPast
 
-    static let batteryTempChoices: [Double] = [100, 104, 108, 113, 118, 122]
+    static let batteryTempChoices: [Double] = [104, 108, 113, 118, 122, 126]
     static let lowChoices = [50, 40, 30, 25, 20, 15]
     static let criticalChoices = [15, 10, 8, 5]
 
@@ -102,10 +103,17 @@ final class AppModel: ObservableObject {
     // MARK: System events
 
     private func observeSystemEvents() {
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.logSnapshot("macOS thermal state is now \(MachineLoad.describe(ProcessInfo.processInfo.thermalState))")
+            }
+        }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.logSnapshot("system going to sleep")
+                guard let self else { return }
+                self.logSnapshot("system going to sleep")
+                self.history.writeLine(wakeMode: self.wakeMode)
             }
         }
         center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -412,6 +420,7 @@ final class AppModel: ObservableObject {
         deviceCount = push.subscriptions.count
         ticks += 1
         logChanges()
+        history.record(reading, wakeMode: wakeMode)
         evaluateAlerts()
         enforceWakeMode(reason: "re-armed")
         flushPending()
@@ -581,7 +590,7 @@ struct MenuContent: View {
             Picker("Critical battery", selection: $model.settings.criticalBattery) {
                 ForEach(AppModel.criticalChoices, id: \.self) { Text("\($0)%").tag($0) }
             }
-            Toggle("Turn off wake mode if the battery is too hot or critically low", isOn: $model.settings.autoWakeOff)
+            Toggle("Turn off wake mode and sleep if the battery is too hot or critically low", isOn: $model.settings.autoWakeOff)
         }
 
         Button("Open Log…") {

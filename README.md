@@ -9,8 +9,8 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone. Wake mode comes back on by itself when the Mac wakes.
 - Log: every event goes to ~/Library/Logs/MacAwake/macawake.log (menu: Open Log). See Log below.
 - Start and quit apps from the iPhone, from a list you keep on the Mac (see Apps list below).
-- Alerts to the iPhone (web push) when the battery goes above a temperature limit you set (113°F by default, repeated every 30 minutes while it stays hot), or battery charge drops to a low or critical level.
-- Optional safety: turns wake mode off, and sleeps the Mac if the lid is closed, when the battery stays at 122°F or higher for 2 minutes or charge is critical. If the battery stays at 131°F or higher for 2 minutes, the Mac sleeps even with the lid open. Wake mode returns once the battery is under 113°F and is charging or above critical.
+- Alerts to the iPhone (web push) when the battery goes above a temperature limit you set (122°F by default, repeated every 30 minutes while it stays hot), or battery charge drops to a low or critical level.
+- Optional safety: when the battery stays at 131°F or higher for 2 minutes, turns wake mode off and sleeps the Mac, lid open or closed. When charge is critical (5% by default), turns wake mode off, and sleeps the Mac if the lid is closed. Wake mode returns once the battery is under 122°F and is charging or above critical.
 - CPU temperature is shown but never triggers an alert or sleep. Apple Silicon runs near 212°F under sustained load and slows itself down to stay safe; the battery is the part that heat damages.
 - Alerts that can't be sent because the Mac has no internet are retried for an hour.
 
@@ -33,6 +33,8 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - alert and push: alerts fired, and whether the push service delivered them.
 - http: every iPhone request except asset loads and repeated status polls, with the Tailscale login and status code.
 - apps, settings, tailscale: app starts and quits, alert setting changes, publish failures.
+
+history.csv in the same folder has one line a minute for tuning the limits: CPU, battery and SSD temperature, charge, battery watts (negative is discharging), lid, wake mode, macOS thermal state, load, the busiest process by name, battery cycles and full-charge capacity. It keeps about six months.
 
 If the Mac slept and you don't know why, compare this log with pmset -g log for the same time.
 
