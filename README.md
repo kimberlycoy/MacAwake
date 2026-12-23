@@ -9,7 +9,7 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - Sleep Now: turns wake mode off and puts the Mac to sleep, from the menu or the iPhone. Wake mode comes back on by itself when the Mac wakes.
 - Log: every event goes to ~/Library/Logs/MacAwake/macawake.log (menu: Open Log). See Log below.
 - Start and quit apps from the iPhone, from a list you keep on the Mac (see Apps list below).
-- Alerts to the iPhone (web push) when CPU or battery temperature goes above a limit you set, or battery charge drops to a low or critical level.
+- Alerts to the iPhone (web push) when the CPU stays above a limit you set for 2 minutes, the battery goes above its temperature limit, or battery charge drops to a low or critical level. CPU and battery temperature each alert at most once an hour.
 - Optional safety: on a critical alert, turn wake mode off, and sleep the Mac if the lid is closed. Wake mode returns once temperatures are 5°F under their limits and the battery is charging or above critical.
 - Alerts that can't be sent because the Mac has no internet are retried for an hour.
 
@@ -88,6 +88,8 @@ Install from the pkg. The installer adds /etc/sudoers.d/macawake, which lets you
 - /usr/bin/pmset -a disablesleep 1
 
 Without that rule, wake mode shows as unavailable.
+
+Run the alert tests with ./test.sh.
 
 ## Set up the iPhone
 

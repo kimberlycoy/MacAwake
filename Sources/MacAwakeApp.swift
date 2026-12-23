@@ -12,18 +12,8 @@
 import SwiftUI
 import ServiceManagement
 
-struct AlertSettings: Codable, Equatable {
-    var cpuAlertF: Double = 176
-    var batteryTempAlertF: Double = 113
-    var lowBattery: Int = 20
-    var criticalBattery: Int = 10
-    var autoWakeOff: Bool = true
-}
-
 private struct PendingAlert {
-    let title: String
-    let body: String
-    let tag: String
+    let alert: Alert
     let created: Date
 }
 
@@ -55,7 +45,7 @@ final class AppModel: ObservableObject {
     private let launcher = AppLauncher()
     private var owner: Tailscale.Identity?
     private var timer: Timer?
-    private var lastAlert: [String: Date] = [:]
+    private var alertPolicy = AlertPolicy()
     private var pending: [PendingAlert] = []
     private var canChangeWake = true
 
@@ -452,87 +442,44 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private static func fahrenheit(_ celsius: Double) -> Int {
-        Int((celsius * 9 / 5 + 32).rounded())
-    }
-
     private func evaluateAlerts() {
-        let r = reading
-        var critical = false
+        let decision = alertPolicy.evaluate(reading, settings: settings, now: Date())
+        let mustTurnOff = decision.isCritical && settings.autoWakeOff && wakeMode
 
-        if let cpu = r.cpuC {
-            let f = Double(Self.fahrenheit(cpu))
-            let hot = f >= settings.cpuAlertF
-            if latch("cpu", tripped: hot, cleared: f < settings.cpuAlertF - 5, repeatAfter: 15 * 60) {
-                notify("Mac CPU is hot", "CPU is at \(Int(f))°F.", tag: "cpu")
-            }
-            critical = critical || hot
+        // One notification covers both the problem and what the app does about
+        // it. Send it first: the connection drops once the Mac sleeps.
+        var consequence = ""
+        if mustTurnOff {
+            consequence = reading.lidClosed ? " The Mac is going to sleep." : " Wake mode is off until this clears."
         }
-        if let battery = r.batteryTempC {
-            let f = Double(Self.fahrenheit(battery))
-            let hot = f >= settings.batteryTempAlertF
-            if latch("batteryTemp", tripped: hot, cleared: f < settings.batteryTempAlertF - 5, repeatAfter: 15 * 60) {
-                notify("Mac battery is hot", "Battery is at \(Int(f))°F.", tag: "batteryTemp")
-            }
-            critical = critical || hot
+        for alert in decision.alerts {
+            notify(Alert(title: alert.title, body: alert.body + consequence, tag: alert.tag))
         }
 
-        let low = !r.onAC && r.batteryPercent <= settings.lowBattery
-        if latch("low", tripped: low, cleared: r.onAC || r.batteryPercent > settings.lowBattery + 3, repeatAfter: .infinity) {
-            notify("Mac battery low", "Battery is at \(r.batteryPercent)%.", tag: "low")
-        }
-        let crit = !r.onAC && r.batteryPercent <= settings.criticalBattery
-        if latch("critical", tripped: crit, cleared: r.onAC || r.batteryPercent > settings.criticalBattery + 3, repeatAfter: .infinity) {
-            notify("Mac battery critical", "Battery is at \(r.batteryPercent)%.", tag: "critical")
-        }
-        critical = critical || crit
-
-        if critical && settings.autoWakeOff && wakeMode {
-            hold = "safety"
-            let ok = PowerControl.setWakeMode(false)
-            wakeMode = PowerControl.isWakeModeOn()
-            Log.write("wake", "off (safety: critical alert), applied=\(ok), lid \(r.lidClosed ? "closed" : "open"); wake mode returns when the alert clears")
-            logSnapshot("safety off")
-            if r.lidClosed {
-                Log.write("sleep", "sleeping the Mac (safety, lid closed)")
-                Log.flush()
-                PowerControl.run("/usr/bin/pmset", ["sleepnow"])
-            }
-            notify("Wake mode turned off", r.lidClosed ? "The Mac is going to sleep." : "The Mac can sleep again.", tag: "auto-off")
-        } else if hold == "safety" && !critical && safetyCleared(r) {
+        if mustTurnOff {
+            turnWakeModeOffForSafety()
+        } else if hold == "safety" && !decision.isCritical && AlertPolicy.isSafeToResume(reading, settings: settings) {
             hold = nil
             Log.write("wake", "safety hold released")
         }
     }
 
-    /// True once temperatures are 5°F under their limits and the battery is
-    /// charging or back above critical, so wake mode doesn't flap on and off.
-    private func safetyCleared(_ r: Reading) -> Bool {
-        let cpuOK = r.cpuC.map { Double(Self.fahrenheit($0)) < settings.cpuAlertF - 5 } ?? true
-        let batteryOK = r.batteryTempC.map { Double(Self.fahrenheit($0)) < settings.batteryTempAlertF - 5 } ?? true
-        return cpuOK && batteryOK && (r.onAC || r.batteryPercent > settings.criticalBattery + 3)
+    private func turnWakeModeOffForSafety() {
+        hold = "safety"
+        let ok = PowerControl.setWakeMode(false)
+        wakeMode = PowerControl.isWakeModeOn()
+        Log.write("wake", "off (safety: critical alert), applied=\(ok), lid \(reading.lidClosed ? "closed" : "open"); wake mode returns when the alert clears")
+        logSnapshot("safety off")
+        if reading.lidClosed {
+            Log.write("sleep", "sleeping the Mac (safety, lid closed)")
+            Log.flush()
+            PowerControl.run("/usr/bin/pmset", ["sleepnow"])
+        }
     }
 
-    /// Returns true when an alert should fire now. A tripped alert fires once,
-    /// then again after `repeatAfter` seconds, until the value clears.
-    private func latch(_ key: String, tripped: Bool, cleared: Bool, repeatAfter: TimeInterval) -> Bool {
-        if cleared {
-            lastAlert[key] = nil
-            return false
-        }
-        guard tripped else {
-            return false
-        }
-        if let last = lastAlert[key], Date().timeIntervalSince(last) < repeatAfter {
-            return false
-        }
-        lastAlert[key] = Date()
-        return true
-    }
-
-    private func notify(_ title: String, _ body: String, tag: String) {
-        Log.write("alert", "\(title): \(body)")
-        pending.append(PendingAlert(title: title, body: body, tag: tag, created: Date()))
+    private func notify(_ alert: Alert) {
+        Log.write("alert", "\(alert.title): \(alert.body)")
+        pending.append(PendingAlert(alert: alert, created: Date()))
         flushPending()
     }
 
@@ -545,10 +492,10 @@ final class AppModel: ObservableObject {
         }
         pending.removeAll()
         Task {
-            for alert in batch {
-                switch await push.send(title: alert.title, body: alert.body, tag: alert.tag) {
+            for item in batch {
+                switch await push.send(title: item.alert.title, body: item.alert.body, tag: item.alert.tag) {
                 case .failed:
-                    pending.append(alert)
+                    pending.append(item)
                 case .delivered, .noDevices:
                     break
                 }
