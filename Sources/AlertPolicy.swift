@@ -28,6 +28,8 @@ struct AlertDecision: Equatable {
     var alerts: [Alert] = []
     /// Why the Mac shouldn't be kept awake right now, or nil if it's fine.
     var criticalReason: String?
+    /// Hot enough to sleep the Mac even with the lid open and someone using it.
+    var isTooHotToRun = false
 }
 
 /// CPU temperature is deliberately not used. Apple Silicon runs near 212°F
@@ -38,6 +40,9 @@ struct AlertPolicy {
     /// 50°C. Lithium-ion cells are typically rated to 55-60°C (131-140°F) while
     /// discharging, so this leaves a margin.
     static let batterySleepF: Double = 122
+    /// 55°C, the low end of that rating. Past this the Mac sleeps even with the
+    /// lid open, because it otherwise never idles to sleep during a long job.
+    static let batteryEmergencyF: Double = 131
     /// 45°C, the usual upper limit for charging a lithium-ion cell.
     static let batteryResumeF: Double = 113
     /// Long enough to ignore a bad sensor reading; a battery warms slowly.
@@ -50,7 +55,8 @@ struct AlertPolicy {
     static let maxReadingGap: TimeInterval = 60
     static let batteryMarginPercent = 3
 
-    private var overSleepLimitSince: Date?
+    private var overSleepLimit = SustainedCondition()
+    private var overEmergencyLimit = SustainedCondition()
     private var lastReadingAt: Date?
     private var lastHeatAlert: Date?
     private var activeChargeAlerts: Set<String> = []
@@ -69,15 +75,22 @@ struct AlertPolicy {
             decision.alerts.append(Alert(title: "Mac battery critical", body: "Battery is at \(reading.batteryPercent)%.", tag: "critical"))
         }
 
-        if let batteryF, batteryHasStayedOverSleepLimit(batteryF >= Self.batterySleepF, now: now) {
-            decision.criticalReason = "Battery is too hot, at \(Int(batteryF))°F."
+        let isContinuous = lastReadingAt.map { now.timeIntervalSince($0) <= Self.maxReadingGap } ?? false
+        lastReadingAt = now
+        let degrees = batteryF ?? 0
+        let isOverSleepLimit = overSleepLimit.hasHeld(degrees >= Self.batterySleepF, isContinuous: isContinuous, now: now)
+        decision.isTooHotToRun = overEmergencyLimit.hasHeld(degrees >= Self.batteryEmergencyF, isContinuous: isContinuous, now: now)
+        if decision.isTooHotToRun {
+            // Measure again from here, so a failed sleep retries every 2
+            // minutes instead of on every reading.
+            overEmergencyLimit = SustainedCondition()
+        }
+
+        if isOverSleepLimit {
+            decision.criticalReason = "Battery is too hot, at \(Int(degrees))°F."
         } else if !reading.onAC && reading.batteryPercent <= settings.criticalBattery {
             decision.criticalReason = "Battery charge is critical, at \(reading.batteryPercent)%."
         }
-        if batteryF == nil {
-            overSleepLimitSince = nil
-        }
-        lastReadingAt = now
         return decision
     }
 
@@ -87,19 +100,6 @@ struct AlertPolicy {
         let temperatureOK = reading.batteryTempC.map { fahrenheit($0) < batteryResumeF } ?? true
         let chargeOK = reading.onAC || reading.batteryPercent > settings.criticalBattery + batteryMarginPercent
         return temperatureOK && chargeOK
-    }
-
-    private mutating func batteryHasStayedOverSleepLimit(_ isOver: Bool, now: Date) -> Bool {
-        guard isOver else {
-            overSleepLimitSince = nil
-            return false
-        }
-        let readingsAreContinuous = lastReadingAt.map { now.timeIntervalSince($0) <= Self.maxReadingGap } ?? false
-        guard let since = overSleepLimitSince, readingsAreContinuous else {
-            overSleepLimitSince = now
-            return false
-        }
-        return now.timeIntervalSince(since) >= Self.sustainedSeconds
     }
 
     private mutating func heatAlertIsDue(now: Date) -> Bool {
@@ -121,5 +121,22 @@ struct AlertPolicy {
 
     private static func fahrenheit(_ celsius: Double) -> Double {
         (celsius * 9 / 5 + 32).rounded()
+    }
+}
+
+/// Tracks whether something has been true on every reading for long enough.
+private struct SustainedCondition {
+    private var since: Date?
+
+    mutating func hasHeld(_ isTrue: Bool, isContinuous: Bool, now: Date) -> Bool {
+        guard isTrue else {
+            since = nil
+            return false
+        }
+        guard let since, isContinuous else {
+            self.since = now
+            return false
+        }
+        return now.timeIntervalSince(since) >= AlertPolicy.sustainedSeconds
     }
 }

@@ -38,6 +38,13 @@ let steady = run(Array(repeating: overSleepLimit, count: 9))
 check(steady[7].criticalReason == nil, "battery over the sleep limit for 1:45 isn't critical")
 check(steady[8].criticalReason != nil, "battery over the sleep limit for 2:00 is critical")
 
+check(steady.allSatisfy { !$0.isTooHotToRun }, "the sleep limit alone doesn't sleep a Mac with its lid open")
+
+let emergency = run(Array(repeating: reading(batteryTempC: 56), count: 17))   // 133°F
+check(emergency.map(\.isTooHotToRun).firstIndex(of: true) == 8, "battery over the emergency limit for 2:00 is too hot to run")
+check(emergency.filter(\.isTooHotToRun).count == 1, "the emergency isn't raised on every reading")
+check(emergency[8].criticalReason != nil, "an emergency always has a reason")
+
 let warmHour = run(Array(repeating: warm, count: 239))
 check(warmHour.allSatisfy { $0.criticalReason == nil }, "a warm battery never turns wake mode off")
 check(warmHour[0].alerts.map(\.tag) == ["batteryTemp"], "a warm battery alerts at once")

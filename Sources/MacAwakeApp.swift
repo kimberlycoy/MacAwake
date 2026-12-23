@@ -444,12 +444,16 @@ final class AppModel: ObservableObject {
     private func evaluateAlerts() {
         let decision = alertPolicy.evaluate(reading, settings: settings, now: Date())
 
-        if let reason = decision.criticalReason, settings.autoWakeOff, wakeMode {
+        if let reason = decision.criticalReason, settings.autoWakeOff, wakeMode || decision.isTooHotToRun {
             // This covers any other alert from the same reading. Send it
             // first: the connection drops once the Mac sleeps.
-            let consequence = reading.lidClosed ? "The Mac is going to sleep." : "The Mac can sleep if you close the lid."
+            let mustSleep = reading.lidClosed || decision.isTooHotToRun
+            let consequence = mustSleep ? "The Mac is going to sleep." : "The Mac will sleep if you close the lid."
             notify(Alert(title: "Wake mode turned off", body: "\(reason) \(consequence)", tag: "auto-off"))
             turnWakeModeOffForSafety()
+            if mustSleep {
+                sleepForSafety()
+            }
             return
         }
 
@@ -466,11 +470,12 @@ final class AppModel: ObservableObject {
         wakeMode = PowerControl.isWakeModeOn()
         Log.write("wake", "off (safety: critical alert), applied=\(ok), lid \(reading.lidClosed ? "closed" : "open"); wake mode returns when the alert clears")
         logSnapshot("safety off")
-        if reading.lidClosed {
-            Log.write("sleep", "sleeping the Mac (safety, lid closed)")
-            Log.flush()
-            PowerControl.run("/usr/bin/pmset", ["sleepnow"])
-        }
+    }
+
+    private func sleepForSafety() {
+        Log.write("sleep", "sleeping the Mac (safety, lid \(reading.lidClosed ? "closed" : "open"))")
+        Log.flush()
+        PowerControl.run("/usr/bin/pmset", ["sleepnow"])
     }
 
     private func notify(_ alert: Alert) {

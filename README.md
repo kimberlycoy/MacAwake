@@ -10,7 +10,7 @@ A macOS menu bar app and iPhone web app for a laptop that stays awake with the l
 - Log: every event goes to ~/Library/Logs/MacAwake/macawake.log (menu: Open Log). See Log below.
 - Start and quit apps from the iPhone, from a list you keep on the Mac (see Apps list below).
 - Alerts to the iPhone (web push) when the battery goes above a temperature limit you set (113°F by default, repeated every 30 minutes while it stays hot), or battery charge drops to a low or critical level.
-- Optional safety: turns wake mode off, and sleeps the Mac if the lid is closed, when the battery stays at 122°F or higher for 2 minutes or charge is critical. Wake mode returns once the battery is under 113°F and is charging or above critical.
+- Optional safety: turns wake mode off, and sleeps the Mac if the lid is closed, when the battery stays at 122°F or higher for 2 minutes or charge is critical. If the battery stays at 131°F or higher for 2 minutes, the Mac sleeps even with the lid open. Wake mode returns once the battery is under 113°F and is charging or above critical.
 - CPU temperature is shown but never triggers an alert or sleep. Apple Silicon runs near 212°F under sustained load and slows itself down to stay safe; the battery is the part that heat damages.
 - Alerts that can't be sent because the Mac has no internet are retried for an hour.
 
