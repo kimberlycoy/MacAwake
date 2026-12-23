@@ -4,7 +4,6 @@ const $ = (id) => document.getElementById(id);
 const toF = (c) => Math.round(c * 9 / 5 + 32);
 
 const CHOICES = {
-  cpuAlertF: [140, 150, 160, 176, 185, 194, 203].map((v) => [v, v + "°F"]),
   batteryTempAlertF: [100, 104, 108, 113, 118, 122].map((v) => [v, v + "°F"]),
   lowBattery: [50, 40, 30, 25, 20, 15].map((v) => [v, v + "%"]),
   criticalBattery: [15, 10, 8, 5].map((v) => [v, v + "%"]),
@@ -43,7 +42,6 @@ function render(s) {
   $("host").textContent = s.host ? s.host.replace(/\.local$/, "") : "MacAwake";
   setValue("cpu", s.cpuC == null ? null : toF(s.cpuC), "°F");
   setValue("batTemp", s.batteryTempC == null ? null : toF(s.batteryTempC), "°F");
-  $("cpuCard").classList.toggle("hot", s.cpuC != null && toF(s.cpuC) >= s.settings.cpuAlertF);
   $("batTempCard").classList.toggle("hot", s.batteryTempC != null && toF(s.batteryTempC) >= s.settings.batteryTempAlertF);
 
   setValue("charge", s.batteryPercent, "%");

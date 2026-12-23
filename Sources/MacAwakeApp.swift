@@ -61,7 +61,6 @@ final class AppModel: ObservableObject {
     private var ticks = 0
     private var lastStatusLog = Date.distantPast
 
-    static let cpuChoices: [Double] = [140, 150, 160, 176, 185, 194, 203]
     static let batteryTempChoices: [Double] = [100, 104, 108, 113, 118, 122]
     static let lowChoices = [50, 40, 30, 25, 20, 15]
     static let criticalChoices = [15, 10, 8, 5]
@@ -97,7 +96,7 @@ final class AppModel: ObservableObject {
     }
 
     private func describe(_ s: AlertSettings) -> String {
-        "cpu>\(Int(s.cpuAlertF))F battery temp>\(Int(s.batteryTempAlertF))F low<=\(s.lowBattery)% critical<=\(s.criticalBattery)% autoWakeOff=\(s.autoWakeOff)"
+        "battery temp>\(Int(s.batteryTempAlertF))F low<=\(s.lowBattery)% critical<=\(s.criticalBattery)% autoWakeOff=\(s.autoWakeOff)"
     }
 
     // MARK: System events
@@ -444,21 +443,18 @@ final class AppModel: ObservableObject {
 
     private func evaluateAlerts() {
         let decision = alertPolicy.evaluate(reading, settings: settings, now: Date())
-        let mustTurnOff = decision.isCritical && settings.autoWakeOff && wakeMode
 
-        // One notification covers both the problem and what the app does about
-        // it. Send it first: the connection drops once the Mac sleeps.
-        var consequence = ""
-        if mustTurnOff {
-            consequence = reading.lidClosed ? " The Mac is going to sleep." : " Wake mode is off until this clears."
-        }
-        for alert in decision.alerts {
-            notify(Alert(title: alert.title, body: alert.body + consequence, tag: alert.tag))
-        }
-
-        if mustTurnOff {
+        if let reason = decision.criticalReason, settings.autoWakeOff, wakeMode {
+            // This covers any other alert from the same reading. Send it
+            // first: the connection drops once the Mac sleeps.
+            let consequence = reading.lidClosed ? "The Mac is going to sleep." : "The Mac can sleep if you close the lid."
+            notify(Alert(title: "Wake mode turned off", body: "\(reason) \(consequence)", tag: "auto-off"))
             turnWakeModeOffForSafety()
-        } else if hold == "safety" && !decision.isCritical && AlertPolicy.isSafeToResume(reading, settings: settings) {
+            return
+        }
+
+        decision.alerts.forEach(notify)
+        if hold == "safety" && decision.criticalReason == nil && AlertPolicy.isSafeToResume(reading, settings: settings) {
             hold = nil
             Log.write("wake", "safety hold released")
         }
@@ -571,9 +567,6 @@ struct MenuContent: View {
         }
 
         Menu("Alerts") {
-            Picker("CPU above", selection: $model.settings.cpuAlertF) {
-                ForEach(AppModel.cpuChoices, id: \.self) { Text("\(Int($0))°F").tag($0) }
-            }
             Picker("Battery temp above", selection: $model.settings.batteryTempAlertF) {
                 ForEach(AppModel.batteryTempChoices, id: \.self) { Text("\(Int($0))°F").tag($0) }
             }
@@ -583,7 +576,7 @@ struct MenuContent: View {
             Picker("Critical battery", selection: $model.settings.criticalBattery) {
                 ForEach(AppModel.criticalChoices, id: \.self) { Text("\($0)%").tag($0) }
             }
-            Toggle("Turn off wake mode on critical alerts", isOn: $model.settings.autoWakeOff)
+            Toggle("Turn off wake mode if the battery is too hot or critically low", isOn: $model.settings.autoWakeOff)
         }
 
         Button("Open Log…") {
